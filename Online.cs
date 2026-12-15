@@ -74,10 +74,15 @@ internal static class Online {
     }
     internal static void Fetch(string url,string dest,long expected){
         var req=Request(url);
+        long start=File.Exists(dest)?new FileInfo(dest).Length:0;
+        if(start>0)req.AddRange(start);
         using(var r=(HttpWebResponse)req.GetResponse()){
-            Require(r.StatusCode==HttpStatusCode.OK && (r.ContentLength<0||r.ContentLength==expected),"下载文件长度异常。");
+            if(r.StatusCode==HttpStatusCode.OK)start=0;
+            else Require(start>0&&r.StatusCode==HttpStatusCode.PartialContent&&
+                r.Headers["Content-Range"]=="bytes "+start+"-"+(expected-1)+"/"+expected,"续传区间异常。");
+            Require(r.ContentLength<0||r.ContentLength==expected-start,"下载文件长度异常。");
             using(var input=r.GetResponseStream())
-            using(var output=new FileStream(dest,FileMode.CreateNew,FileAccess.Write)){
+            using(var output=new FileStream(dest,start>0?FileMode.Append:FileMode.Create,FileAccess.Write)){
                 byte[] buffer=new byte[131072];int n;
                 while((n=input.Read(buffer,0,buffer.Length))>0){
                     Require(output.Length+n<=expected,"差异文件超过清单大小。");
@@ -145,6 +150,9 @@ internal static class Payload {
         var next=P(stage,@"Channels\"+Engine.Names[target]);
         var manager=P(stage,"Manager");
         var source=List(from);var items=List(target);
+        var previous=Directory.GetDirectories(Directory.GetParent(game).FullName,Path.GetFileName(game)+".Stage-????????")
+            .Where(d=>(File.GetAttributes(d)&FileAttributes.ReparsePoint)==0)
+            .OrderByDescending(Directory.GetLastWriteTimeUtc).Take(3).ToArray();
         Directory.CreateDirectory(manager);
         try{
             int n=0;
@@ -160,9 +168,26 @@ internal static class Payload {
                 }
                 else {
                     string uri=url+"/"+String.Join("/",item.Name.Split('\\').Select(Uri.EscapeDataString));
+                    foreach(var dir in previous){
+                        string old=P(P(dir,@"Channels\"+Engine.Names[target]),item.Name);
+                        if(!File.Exists(old))continue;
+                        var info=new FileInfo(old);
+                        if(info.Length<=0||info.Length>item.Size||(info.Attributes&FileAttributes.ReparsePoint)!=0)continue;
+                        if(info.Length==item.Size && Engine.Hash(old)!=item.Sha)continue;
+                        File.Copy(old,dest);
+                        break;
+                    }
                     for(int attempt=0;;attempt++){
-                        try{Online.Fetch(uri,dest,item.Size);break;}
-                        catch(WebException){if(attempt>=2)throw;if(File.Exists(dest))File.Delete(dest);System.Threading.Thread.Sleep(900);}
+                        try{
+                            if(!File.Exists(dest)||new FileInfo(dest).Length!=item.Size)Online.Fetch(uri,dest,item.Size);
+                            if(Engine.Hash(dest)==item.Sha)break;
+                            File.Delete(dest);
+                            throw new IOException("下载校验失败："+item.Name);
+                        }catch(Exception error){
+                            if(attempt>=3||(!(error is IOException)&&!(error is WebException)))throw;
+                            report("正在重试 "+(attempt+1)+"/3    "+Path.GetFileName(dest));
+                            System.Threading.Thread.Sleep(1000*(attempt+1));
+                        }
                     }
                 }
                 Online.Require(Engine.Hash(dest)==item.Sha,"文件校验失败："+item.Name);

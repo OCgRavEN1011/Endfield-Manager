@@ -15,9 +15,34 @@ class Tests {
         Directory.CreateDirectory(P(folder,"Endfield_Data"));
     }
     static void Main(string[] args){
+        Online.Init();
+        if(args.Length==1&&args[0]=="--network"){
+            Console.WriteLine(Online.Base(0));Console.WriteLine(Online.Base(1));Console.WriteLine(Online.NewRelease()??"current");
+            foreach(int index in new[]{0,1})Console.WriteLine(new Uri(Online.Installer(index)).Host);
+            return;
+        }
+        if(args.Length==2&&args[0]=="--fixture"){
+            string dir=Path.GetFullPath(args[1]);
+            if(!File.Exists(P(dir,"mock-only.flag")))throw new IOException("test marker missing");
+            int first=Engine.Kind(dir);
+            Payload.Prepare(dir,1-first,s=>Console.WriteLine(s));
+            Engine.Switch(dir,1-first,true,null);
+            Assert(Engine.Kind(dir)==1-first,"prepared and switched");
+            Engine.Switch(dir,first,true,null);
+            Assert(Engine.Kind(dir)==first,"returned to base install");return;
+        }
         if(args.Length==1&&args[0]=="--inspect"){
             string[] real=Engine.Detect(AppDomain.CurrentDomain.BaseDirectory);
             for(int i=0;i<2;i++){Engine.Check(real,i);Console.WriteLine("Local validation OK "+i);}return;
+        }
+        Assert(Online.ReleaseVersion("v1.0.0")>Online.ReleaseVersion("v1.0.0-beta.8"),"stable release");
+        Assert(Online.ReleaseVersion("v1.0.0-beta.10")>Online.ReleaseVersion("v1.0.0-beta.9"),"beta ordering");
+        foreach(int i in new[]{0,1}){
+            var index=Payload.List(i);
+            Assert(index.ContainsKey("Endfield.exe") && index.ContainsKey("game_files"),"embedded file list");
+            Assert(!index.Keys.Any(x=>x.StartsWith(Engine.Assets)),"no game assets");
+            Assert(Payload.Amount(i)>0&&Payload.Amount(i)<1024L*1024*1024,"bounded delta");
+            Console.WriteLine(Engine.Names[i]+" "+Payload.Amount(i));
         }
         string tmp=P(Path.GetTempPath(),"Endfield Tests "+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(tmp);
@@ -29,6 +54,10 @@ class Tests {
                 Game(P(launcher,@"games\Endfield Game"),i,true);
             }
             var paths=Engine.Detect(root);
+            Reject(()=>Payload.Validate(P(root,"absent"),-1),"no game does not trigger network");
+            Reject(()=>Payload.CheckAssets(paths[2]),"incomplete shared assets");
+            Reject(()=>new Payload.Item(new string('A',64)+"|20|..\\outside"),"reject traversal");
+            Reject(()=>new Payload.Item(new string('A',64)+"|20|Endfield_Data\\StreamingAssets\\extra"),"reject full game downloads");
             Engine.Check(paths,0);
             Assert(paths.Length==3&&paths.All(p=>p.StartsWith(root)),"two launchers, one game");
             Reject(()=>Engine.Check(paths,1),"missing Bilibili channel");

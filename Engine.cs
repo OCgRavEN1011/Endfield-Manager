@@ -29,6 +29,7 @@ internal static class Engine {
     internal static bool Shared(string game) {
         if(String.IsNullOrWhiteSpace(game)||!Directory.Exists(game)) return false;
         var parent=Directory.GetParent(game);
+        if(Exists(game+".Switch",@"Manager\active.txt"))return true;
         return parent!=null && Exists(parent.FullName,@"Manager\active.txt") &&
             Directory.Exists(P(parent.FullName,"Channels")) && Same(game,P(parent.FullName,"Game"));
     }
@@ -50,6 +51,12 @@ internal static class Engine {
                     }
                 }catch(UnauthorizedAccessException){}
             }
+            try{
+                using(var key=Registry.CurrentUser.OpenSubKey(@"Software\Hypergryph\Launcher\"+(i==0?"2f2b80a6f9c97df928b43297dd2c6980":"aea6a729ad7fec7d0de1685a3aeffe14"))){
+                    var loc=key==null?null:key.GetValue("install_path") as string;
+                    if(!String.IsNullOrWhiteSpace(loc))dirs.Add(loc);
+                }
+            }catch(UnauthorizedAccessException){}
             foreach(var dir in dirs){
                 try{
                     if(!Launcher(dir)) continue;
@@ -59,7 +66,7 @@ internal static class Engine {
                     if(Shared(game)) result[2]=game;
                     else {
                         string normal=P(dir,@"games\Endfield Game");
-                        if(result[2]==null && Kind(normal)==i) result[2]=normal;
+                        if(result[2]==null && (Shared(normal)||Kind(normal)==i)) result[2]=normal;
                     }
                     break;
                 }catch(IOException){}catch(UnauthorizedAccessException){}
@@ -94,10 +101,11 @@ internal static class Engine {
            !Directory.Exists(P(game,Assets+@"\VFS"))) throw new IOException("请选择含 Endfield.exe 和完整资源的游戏目录。");
         if(Shared(game)){
             Switch(game,i,false,null);
-        } else if(Kind(game)!=i) throw new IOException("此目录缺少所选渠道的程序。两个启动器不能替代渠道文件，当前版本不提供或下载这些文件。");
+        } else if(Kind(game)!=i) throw new IOException("尚未准备该渠道。点击对应启动按钮后可确认下载差异文件。");
     }
     internal static void Switch(string game,int to,bool apply,Action<int> hook) {
-        var root=Directory.GetParent(game).FullName;
+        var root=Exists(game+".Switch",@"Manager\active.txt")?game+".Switch":Directory.GetParent(game).FullName;
+        Online.Require((File.GetAttributes(root)&FileAttributes.ReparsePoint)==0,"切换目录不能是链接。");
         var state=P(root,@"Manager\active.txt");
         var log=P(root,@"Manager\pending.log");
         var transit=P(root,@"Channels\Transit");
@@ -106,12 +114,22 @@ internal static class Engine {
         if(from<0) throw new IOException("无法确认当前渠道。");
         CheckShared(root,from,game);
         if(from==to) return;
+        if(File.Exists(P(root,@"Manager\version.txt"))){
+            Online.Require(File.ReadAllText(P(root,@"Manager\version.txt")).Trim()==Online.GameVersion,"共享布局版本已变化，请检查更新。");
+            if(apply)Payload.Validate(game,from);
+        }
         string next=P(root,@"Channels\"+Names[to]), old=P(root,@"Channels\"+Names[from]);
         CheckShared(root,to,next);
+        if(apply&&File.Exists(P(root,@"Manager\version.txt"))){
+            foreach(var item in Payload.List(to).Values)
+                Online.Require(Exists(next,item.Name)&&Hash(P(next,item.Name))==item.Sha,"目标渠道校验失败："+item.Name);
+            Payload.Idle();
+        }
         if(Directory.Exists(old)||Directory.Exists(P(next,Assets))) throw new IOException("存在重复渠道目录，已停止。");
         foreach(var folder in new[]{P(root,"Channels"),P(root,"Manager"),P(game,"Endfield_Data"),P(game,Assets),P(next,"Endfield_Data")})
             if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0) throw new IOException("共享布局内存在目录链接，已停止。");
         if(!apply)return;
+        if(hook==null)Payload.Idle();
         string[] a={P(game,Assets),game,next,transit};
         string[] b={transit,old,game,P(game,Assets)};
         string temp=state+"."+Guid.NewGuid().ToString("N");

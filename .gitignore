@@ -1,0 +1,6 @@
+bin/
+*.user
+*.log
+paths.txt
+.vs/
+obj/

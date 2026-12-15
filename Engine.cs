@@ -33,7 +33,7 @@ internal static class Engine {
             Directory.Exists(P(parent.FullName,"Channels")) && Same(game,P(parent.FullName,"Game"));
     }
     internal static string[] Detect(string app) {
-        var result=new string[4];
+        var result=new string[3];
         var bases=new List<string>{app};
         var parent=Directory.GetParent(app);
         if(parent!=null) bases.Add(parent.FullName);
@@ -56,16 +56,23 @@ internal static class Engine {
                     result[i]=dir;
                     var up=Directory.GetParent(dir);
                     string game=up==null?"":P(up.FullName,"Game");
-                    if(Shared(game)) result[i+2]=game;
+                    if(Shared(game)) result[2]=game;
                     else {
                         string normal=P(dir,@"games\Endfield Game");
-                        if(Kind(normal)==i) result[i+2]=normal;
+                        if(result[2]==null && Kind(normal)==i) result[2]=normal;
                     }
                     break;
                 }catch(IOException){}catch(UnauthorizedAccessException){}
             }
         }
         return result;
+    }
+    internal static string[] Normalize(string[] p) {
+        if(p.Length==3)return p;
+        if(p.Length!=4)throw new IOException("配置格式无效，请重新识别。");
+        string game=String.IsNullOrWhiteSpace(p[2])?p[3]:p[2];
+        if(!String.IsNullOrWhiteSpace(p[2])&&!String.IsNullOrWhiteSpace(p[3])&&!Same(p[2],p[3]))game="";
+        return new[]{p[0],p[1],game};
     }
     internal static string Hash(string path) {
         using(var h=SHA256.Create()) using(var f=File.OpenRead(path))
@@ -82,14 +89,12 @@ internal static class Engine {
         if(!Launcher(paths[i])) throw new IOException("请选择包含 Launcher.exe 和鹰角启动器组件的文件夹。");
         if(!String.IsNullOrWhiteSpace(paths[1-i]) && Same(paths[i],paths[1-i]))
             throw new IOException("两个启动器必须位于不同目录。");
-        string game=paths[i+2];
+        string game=paths[2];
         if(String.IsNullOrWhiteSpace(game)||!Exists(game,"Endfield.exe")||
            !Directory.Exists(P(game,Assets+@"\VFS"))) throw new IOException("请选择含 Endfield.exe 和完整资源的游戏目录。");
         if(Shared(game)){
-            if(String.IsNullOrWhiteSpace(paths[3-i])||!Same(game,paths[3-i]))
-                throw new IOException("现有共享布局需要两服都选择同一个 Game 目录。");
             Switch(game,i,false,null);
-        } else if(Kind(game)!=i) throw new IOException("游戏渠道和所选服务器不一致，或缺少渠道文件。请核对路径。");
+        } else if(Kind(game)!=i) throw new IOException("此目录缺少所选渠道的程序。两个启动器不能替代渠道文件，当前版本不提供或下载这些文件。");
     }
     internal static void Switch(string game,int to,bool apply,Action<int> hook) {
         var root=Directory.GetParent(game).FullName;

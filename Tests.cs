@@ -29,10 +29,14 @@ class Tests {
                 Game(P(launcher,@"games\Endfield Game"),i,true);
             }
             var paths=Engine.Detect(root);
-            Engine.Check(paths,0);Engine.Check(paths,1);
-            Assert(paths.All(p=>p.StartsWith(root)),"detect independent CN + Bilibili");
-            string copy=paths[3];paths[3]=paths[2];
-            Reject(()=>Engine.Check(paths,1),"wrong channel");paths[3]=copy;
+            Engine.Check(paths,0);
+            Assert(paths.Length==3&&paths.All(p=>p.StartsWith(root)),"two launchers, one game");
+            Reject(()=>Engine.Check(paths,1),"missing Bilibili channel");
+            string bili=P(paths[1],@"games\Endfield Game");
+            Assert(Engine.Normalize(new[]{"a","b",paths[2],bili})[2]=="","ambiguous legacy paths");
+            Assert(Engine.Normalize(new[]{"a","b",bili,bili})[2]==bili,"merge previous shared paths");
+            Assert(Engine.Normalize(new[]{"a","b","",bili})[2]==bili,"Bilibili-only legacy settings");
+            paths[2]=bili;Engine.Check(paths,1);Reject(()=>Engine.Check(paths,0),"missing official channel");
             paths[2]=P(tmp,"missing");Reject(()=>Engine.Check(paths,0),"missing game");
             paths[2]=P(tmp,"Custom Install");Game(paths[2],0,true);Engine.Check(paths,0);
             Assert(true,"manual game path");
@@ -41,7 +45,7 @@ class Tests {
             Put(root,@"Manager\active.txt","Official");
             foreach(var k in Engine.Names)Put(root,@"Manager\"+k+".sha256",Engine.Hash(P(root,k+@"\games\Endfield Game\Endfield.exe")));
             var s=Engine.Detect(P(root,"Manager"));Engine.Check(s,0);Engine.Check(s,1);
-            Assert(s[2]==game&&s[3]==game,"shared auto detection");
+            Assert(s.Length==3&&s[2]==game,"shared auto detection");
             for(int i=1;i<=4;i++){
                 Reject(()=>Engine.Switch(game,1,true,n=>{if(n==i)throw new IOException();}),"injected failure "+i);
                 Assert(File.ReadAllText(state)=="Official"&&Engine.Kind(game)==0&&File.Exists(P(game,Engine.Assets+@"\VFS\example.chk")),"rollback "+i);

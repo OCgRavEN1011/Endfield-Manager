@@ -76,6 +76,11 @@ class Tests {
             paths[2]=P(tmp,"missing");Reject(()=>Engine.Check(paths,0),"missing game");
             paths[2]=P(tmp,"Custom Install");Game(paths[2],0,true);Engine.Check(paths,0);
             Assert(true,"manual game path");
+            Assert(Engine.CopyPath("\""+paths[2]+"\\\"")==paths[2],"copy clean directory only");
+            Reject(()=>Engine.CopyPath(P(tmp,"missing")),"do not copy missing game");
+            Assert(Engine.WithSelection(new[]{bili},paths[2]).Length==2,"rescan preserves custom game");
+            Assert(Engine.WithSelection(new[]{paths[2]},paths[2]).Length==1,"rescan avoids duplicate");
+            Assert(Online.ReleaseVersion(Online.Tag)>Online.ReleaseVersion("v0.1.0-beta.4"),"upgrade from Beta 4");
             string game=P(root,"Game"),state=P(root,@"Manager\active.txt");
             Game(game,0,true);Game(P(root,@"Channels\Bilibili"),1,false);
             Put(root,@"Manager\active.txt","Official");

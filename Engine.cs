@@ -40,6 +40,15 @@ internal static class Engine {
                 (File.GetAttributes(dir)&FileAttributes.ReparsePoint)==0;
         }catch(Exception){return false;}
     }
+    internal static string CopyPath(string raw){
+        string dir=(raw??"").Trim().Trim('"');
+        Online.Require(ValidGame(dir),"请先选择包含 Endfield.exe 和完整资源的游戏目录。");
+        return Path.GetFullPath(dir).TrimEnd('\\','/');
+    }
+    internal static string[] WithSelection(string[] games,string selected){
+        if(!ValidGame(selected))return games;
+        return new[]{CopyPath(selected)}.Concat(games).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
     internal static string[] Candidates(IEnumerable<string> roots){
         var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var d in roots.Where(d=>!String.IsNullOrWhiteSpace(d)).Distinct(StringComparer.OrdinalIgnoreCase)){

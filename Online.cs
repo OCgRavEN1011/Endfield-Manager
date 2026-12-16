@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 
 internal static class Online {
     internal const string GameVersion="1.7.2";
-    internal const string Tag="v0.1.0-beta.3";
+    internal const string Tag="v0.1.0-beta.4";
     internal const string Releases="https://github.com/OCgRavEN1011/Endfield-Manager/releases";
     internal static readonly string[] Sites={"https://endfield.hypergryph.com/","https://www.biligame.com/detail/?id=108406"};
     internal static string Installer(int channel){
@@ -71,6 +71,43 @@ internal static class Online {
         var items=(object[])Json("https://api.github.com/repos/OCgRavEN1011/Endfield-Manager/releases?per_page=20",null);
         return items.Where(o=>!(bool)Field(o,"draft")).Select(o=>(string)Field(o,"tag_name"))
             .Where(t=>ReleaseVersion(t)>ReleaseVersion(Tag)).OrderByDescending(t=>ReleaseVersion(t)).FirstOrDefault();
+    }
+    internal static string DownloadRelease(string tag,string directory){
+        Require(ReleaseVersion(tag)>new Version(0,0),"无效的版本号。");
+        var info=Json("https://api.github.com/repos/OCgRavEN1011/Endfield-Manager/releases/tags/"+tag,null);
+        Require((string)Field(info,"tag_name")==tag&&!(bool)Field(info,"draft"),"版本信息异常。");
+        var asset=((object[])Field(info,"assets")).Single(a=>(string)Field(a,"name")=="EndfieldManager.exe");
+        string url=Releases+"/download/"+tag+"/EndfieldManager.exe";
+        long size=Convert.ToInt64(Field(asset,"size"));
+        string digest=(string)Field(asset,"digest");
+        Require((string)Field(asset,"browser_download_url")==url&&size>0&&size<33554432&&digest!=null&&digest.StartsWith("sha256:"),"缺少可信的发布信息。");
+        Directory.CreateDirectory(directory);
+        string file=Path.Combine(directory,"EndfieldManager.exe");
+        string temp=file+"."+Guid.NewGuid().ToString("N")+".part";
+        try{
+            for(int i=0;i<4;i++){
+                using(var r=(HttpWebResponse)Request(url).GetResponse()){
+                    if((int)r.StatusCode>=300&&(int)r.StatusCode<400){
+                        var u=new Uri(r.Headers["Location"]);
+                        Require(u.Scheme=="https"&&u.IsDefaultPort&&u.UserInfo==""&&
+                            (u.Host=="release-assets.githubusercontent.com"||u.Host=="objects.githubusercontent.com"),"下载重定向异常。");
+                        url=u.AbsoluteUri;continue;
+                    }
+                    Require(r.StatusCode==HttpStatusCode.OK,"下载失败。");
+                    using(var src=r.GetResponseStream())
+                    using(var dest=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){
+                        byte[] buf=new byte[65536];int n;
+                        while((n=src.Read(buf,0,buf.Length))>0){
+                            Require(dest.Length+n<=size,"更新包过大。");dest.Write(buf,0,n);
+                        }
+                    }
+                    Require(new FileInfo(temp).Length==size&&String.Equals("sha256:"+Engine.Hash(temp),digest,StringComparison.OrdinalIgnoreCase),"更新包校验失败。");
+                    if(File.Exists(file))File.Replace(temp,file,null);else File.Move(temp,file);
+                    return file;
+                }
+            }
+            throw new IOException("下载跳转次数过多。");
+        }finally{if(File.Exists(temp))File.Delete(temp);}
     }
     internal static void Fetch(string url,string dest,long expected){
         var req=Request(url);

@@ -33,15 +33,47 @@ internal static class Engine {
         return parent!=null && Exists(parent.FullName,@"Manager\active.txt") &&
             Directory.Exists(P(parent.FullName,"Channels")) && Same(game,P(parent.FullName,"Game"));
     }
-    internal static string[] Detect(string app) {
+    internal static bool ValidGame(string dir){
+        try{
+            return !String.IsNullOrWhiteSpace(dir)&&Path.IsPathRooted(dir)&&Kind(dir)>=0&&
+                Directory.Exists(P(dir,Assets+@"\VFS"))&&
+                (File.GetAttributes(dir)&FileAttributes.ReparsePoint)==0;
+        }catch(Exception){return false;}
+    }
+    internal static string[] Candidates(IEnumerable<string> roots){
+        var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(var d in roots.Where(d=>!String.IsNullOrWhiteSpace(d)).Distinct(StringComparer.OrdinalIgnoreCase)){
+            try{
+                if(!Directory.Exists(d)||(File.GetAttributes(d)&FileAttributes.ReparsePoint)!=0)continue;
+                if(ValidGame(d))paths.Add(Path.GetFullPath(d).TrimEnd('\\'));
+                foreach(string child in Directory.EnumerateDirectories(d).Take(200)){
+                    if(ValidGame(child))paths.Add(Path.GetFullPath(child).TrimEnd('\\'));
+                }
+            }catch(IOException){}catch(UnauthorizedAccessException){}catch(ArgumentException){}
+        }
+        return paths.OrderBy(p=>p,StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    internal static string[] Detect(string app) {string[] games;return Detect(app,null,out games);}
+    internal static string[] Detect(string app,string[] preferred,out string[] games) {
         var result=new string[3];
         var bases=new List<string>{app};
         var parent=Directory.GetParent(app);
         if(parent!=null) bases.Add(parent.FullName);
         foreach(var drive in DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed))
             bases.Add(P(drive.Name,"Endfield"));
+        var search=new List<string>();
+        foreach(var drive in DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed))
+            foreach(string folder in new[]{"","Games","Program Files","Program Files (x86)","Game","zmd"}){
+                var dir=P(drive.Name,folder);
+                if(folder!="")bases.Add(dir);
+            }
         for(int i=0;i<2;i++){
             var dirs=bases.Select(d=>P(d,Names[i])).ToList();
+            foreach(var d in bases.Concat(DriveInfo.GetDrives().Where(x=>x.DriveType==DriveType.Fixed).Select(x=>x.Name)))
+                foreach(string name in i==0?new[]{"Hypergryph Launcher","Arknights Endfield","Endfield Launcher"}:
+                    new[]{"Arknights Endfield bilibili","Hypergryph Launcher bilibili","Endfield bilibili"})
+                    dirs.Add(P(d,name));
+            if(preferred!=null&&!String.IsNullOrWhiteSpace(preferred[i]))dirs.Insert(0,preferred[i]);
             foreach(var hive in new[]{Registry.CurrentUser,Registry.LocalMachine})
             foreach(var prefix in new[]{@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\",@"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\"}){
                 try{
@@ -62,17 +94,41 @@ internal static class Engine {
                     if(!Launcher(dir)) continue;
                     result[i]=dir;
                     var up=Directory.GetParent(dir);
-                    string game=up==null?"":P(up.FullName,"Game");
-                    if(Shared(game)) result[2]=game;
-                    else {
-                        string normal=P(dir,@"games\Endfield Game");
-                        if(result[2]==null && (Shared(normal)||Kind(normal)==i)) result[2]=normal;
-                    }
+                    search.Add(P(dir,"games"));search.Add(dir);
+                    if(up!=null)search.Add(up.FullName);
                     break;
                 }catch(IOException){}catch(UnauthorizedAccessException){}
             }
         }
+        if(preferred!=null&&ValidGame(preferred[2]))games=new[]{preferred[2]};
+        else {
+            games=Candidates(search);
+            if(games.Length==0){
+                var extra=new List<string>{app}; foreach(var d in bases)foreach(var n in new[]{"Endfield","Endfield Game","Arknights Endfield","终末地"})extra.Add(P(d,n));
+                foreach(var d in DriveInfo.GetDrives().Where(d=>d.DriveType==DriveType.Fixed)){
+                    foreach(string name in new[]{"Endfield","Games","Endfield Game","Hypergryph Launcher\\games","Program Files\\Hypergryph Launcher\\games"})
+                        extra.Add(P(d.Name,name));
+                }
+                games=Candidates(extra);
+            }
+        }
+        result[2]=games.Length==1?games[0]:null;
         return result;
+    }
+    // Keep every channel file. Detach only the switcher's state, never the game.
+    internal static string Detach(string game,int keep){
+        Online.Require(ValidGame(game)&&Shared(game)&&Kind(game)==keep,"请先切到要保留的版本并验证可以独立进入游戏。");
+        Switch(game,keep,false,null);
+        string root=game+".Switch";
+        string suffix=".Backup-"+DateTime.Now.ToString("yyyyMMdd-HHmmss");
+        if(Exists(root,@"Manager\active.txt")){
+            Directory.Move(root,root+suffix);
+            return root+suffix;
+        }
+        var parent=Directory.GetParent(game).FullName;
+        var marker=P(parent,@"Manager\active.txt");
+        File.Move(marker,marker+suffix);
+        return P(parent,"Channels");
     }
     internal static string[] Normalize(string[] p) {
         if(p.Length==3)return p;

@@ -16,6 +16,9 @@ class Tests {
     }
     static void Main(string[] args){
         Online.Init();
+        if(args.Length==3&&args[0]=="--download"){
+            Console.WriteLine(Engine.Hash(Online.DownloadRelease(args[1],args[2])));return;
+        }
         if(args.Length==1&&args[0]=="--network"){
             Console.WriteLine(Online.Base(0));Console.WriteLine(Online.Base(1));Console.WriteLine(Online.NewRelease()??"current");
             foreach(int index in new[]{0,1})Console.WriteLine(new Uri(Online.Installer(index)).Host);
@@ -53,7 +56,11 @@ class Tests {
                 Put(launcher,"Launcher.exe","stub");Put(launcher,@"1.0\Games.exe","stub");
                 Game(P(launcher,@"games\Endfield Game"),i,true);
             }
-            var paths=Engine.Detect(root);
+            string[] options;
+            var paths=Engine.Detect(root,null,out options);
+            Assert(options.Length==2&&paths[2]==null,"no silent choice for multiple installs");
+            paths[2]=P(paths[0],@"games\Endfield Game");
+            Assert(Engine.Detect(root,paths,out options)[2]==paths[2],"preserve selected game");
             Reject(()=>Payload.Validate(P(root,"absent"),-1),"no game does not trigger network");
             Reject(()=>Payload.CheckAssets(paths[2]),"incomplete shared assets");
             Reject(()=>new Payload.Item(new string('A',64)+"|20|..\\outside"),"reject traversal");
@@ -73,16 +80,30 @@ class Tests {
             Game(game,0,true);Game(P(root,@"Channels\Bilibili"),1,false);
             Put(root,@"Manager\active.txt","Official");
             foreach(var k in Engine.Names)Put(root,@"Manager\"+k+".sha256",Engine.Hash(P(root,k+@"\games\Endfield Game\Endfield.exe")));
+            foreach(string folder in new[]{P(root,@"Official\games\Endfield Game"),bili})
+                Directory.Move(P(folder,"Endfield_Data"),P(folder,"InactiveData"));
             var s=Engine.Detect(P(root,"Manager"));Engine.Check(s,0);Engine.Check(s,1);
+            Assert(Engine.Candidates(new[]{root,root,game}).Length==1,"ignore incomplete installations and duplicate roots");
+            Assert(Engine.Candidates(new[]{P(root,"Channels")}).Length==0,"ignore dormant channel");
             Assert(s.Length==3&&s[2]==game,"shared auto detection");
             for(int i=1;i<=4;i++){
                 Reject(()=>Engine.Switch(game,1,true,n=>{if(n==i)throw new IOException();}),"injected failure "+i);
                 Assert(File.ReadAllText(state)=="Official"&&Engine.Kind(game)==0&&File.Exists(P(game,Engine.Assets+@"\VFS\example.chk")),"rollback "+i);
             }
-            Engine.Switch(game,1,true,null);Assert(Engine.Kind(game)==1,"switch Bilibili");
-            Engine.Switch(game,0,true,null);Assert(Engine.Kind(game)==0,"switch back");
+            Engine.Switch(game,1,true,n=>{});Assert(Engine.Kind(game)==1,"switch Bilibili");
+            Engine.Switch(game,0,true,n=>{});Assert(Engine.Kind(game)==0,"switch back");
             Put(root,@"Manager\pending.log","pending");Reject(()=>Engine.Check(s,1),"pending transaction");
             File.Delete(P(root,@"Manager\pending.log"));
+            Reject(()=>Engine.Detach(game,1),"reject wrong channel");
+            var backup=Engine.Detach(game,0);
+            Assert(!Engine.Shared(game)&&Engine.ValidGame(game)&&Directory.Exists(backup),"legacy single channel");
+            File.Move(Directory.GetFiles(P(root,"Manager"),"active.txt.Backup-*").Single(),state);
+            string plain=P(tmp,"Standalone");
+            Game(plain,1,true);Put(plain+".Switch",@"Manager\active.txt","Bilibili");
+            Put(plain+".Switch",@"Manager\Bilibili.sha256",Engine.Hash(P(plain,"Endfield.exe")));
+            Game(P(plain+".Switch",@"Channels\Official"),0,false);
+            string copy=Engine.Detach(plain,1);
+            Assert(!Engine.Shared(plain)&&Engine.ValidGame(plain)&&Engine.Kind(P(copy,@"Channels\Official"))==0,"single channel preserves original");
             Put(game,"Endfield.exe","changed");Reject(()=>Engine.Check(s,1),"version mismatch");
             Console.WriteLine("Passed: "+count);
         }finally{if(Path.GetDirectoryName(tmp).TrimEnd('\\')==Path.GetTempPath().TrimEnd('\\')&&Path.GetFileName(tmp).StartsWith("Endfield Tests "))Directory.Delete(tmp,true);}

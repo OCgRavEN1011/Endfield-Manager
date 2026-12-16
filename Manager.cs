@@ -196,7 +196,7 @@ class Manager : Form {
                 });
             }
             Process.Start(new ProcessStartInfo(Engine.P(p[i],"Launcher.exe")){WorkingDirectory=p[i],UseShellExecute=true});
-            status.Text="已请求打开"+(i==0?"官服":"B 服")+"启动器。若提示下载，去设置复制游戏目录路径。";
+            status.Text="已请求打开"+(i==0?"官服":"B 服")+"启动器。若已有游戏却提示下载，请看「设置 → 帮助」。";
         }catch(Exception e){status.Text="操作未完成，请查看提示。";MessageBox.Show(e.Message,Text);}
         finally{working=false;Enabled=true;RefreshState();}
     }
@@ -262,9 +262,9 @@ class Manager : Form {
         var black=Color.FromArgb(26,29,31);
         Caption("///",27,15,46,42,17,light?black:yellow);
         Caption("ENDFIELD  MANAGER",72,15,285,42,15,ink);
-        Caption("BETA  05",343,15,100,42,10,muted);
+        Caption("BETA  06",343,15,100,42,10,muted);
         Btn(light?"深色模式":"浅色模式",settings||sub!=0?657:531,18,108,37,()=>{light=!light;Page(settings,sub);Directory.CreateDirectory(Path.GetDirectoryName(Config));File.WriteAllText(Theme,light?"light":"dark");},tile,ink);
-        if(settings||sub!=0)Btn(sub==1?"←  返回设置":"←  返回首页",500,18,142,37,()=>Page(sub==1),tile,ink);
+        if(settings||sub!=0)Btn(sub==1||sub==3?"←  返回设置":"←  返回首页",500,18,142,37,()=>Page(sub==1||sub==3),tile,ink);
         else Btn("设置",655,18,110,37,()=>Page(true),tile,ink);
         state=Caption("",30,75,410,35,12,ink);RefreshState();
         if(sub==1){
@@ -273,6 +273,21 @@ class Manager : Form {
             Btn("保留官服",30,233,360,69,()=>Restore(0),tile,ink,14);
             Btn("保留 B 服",405,233,360,69,()=>Restore(1),tile,ink,14);
             Caption("保留备用文件，不会删除游戏或卸载启动器。",30,326,735,36,10,muted);
+        }else if(sub==3){
+            state.Text="路径帮助";
+            string[] titles={"01   自动识别会找什么？","02   没找到，怎么选？","03   已经装好了，却提示下载？","04   切服前要做什么？"};
+            string[] tips={
+                "管理器会查本机安装记录和常见目录，寻找两个启动器与一份游戏。不会扫描整个硬盘。",
+                "两个启动器分别选 Launcher.exe 所在目录。游戏选含 Endfield.exe 和 Endfield_Data 的目录。\n缺启动器就回首页点对应服下载。没有游戏时，用任一原版启动器装一份。",
+                "① 别点下载。退出游戏，确认没有更新或修复任务，在管理器首页点「关闭全部启动器」。\n② 点右上角「设置」→「复制游戏目录路径」，再点「返回首页」。\n③ 从管理器重新启动出问题的服。在原版启动器中选择定位已有游戏。\n④ 在目录选择窗口按 Ctrl+V 粘贴，确认路径后查看是否恢复「开始游戏」。",
+                "先退出游戏，确认没有下载、更新或修复任务，再关闭全部启动器，从首页选服。"};
+            int y=105;
+            for(int i=0;i<titles.Length;i++){
+                Caption(titles[i],30,y,735,26,11,light?ink:yellow);
+                int h=i==2?84:i==1?43:25;
+                Caption(tips[i],30,y+26,735,h,9,muted);
+                y+=h+31;
+            }
         }else if(sub==2){
             state.Text="软件更新";
             Caption("暂时无法完成更新",30,121,725,50,19,ink);
@@ -285,7 +300,7 @@ class Manager : Form {
             Btn("检查更新",30,325,145,50,()=>Updates(true),tile,ink,11);
             Btn("关闭全部启动器",540,325,225,50,StopAll,Color.FromArgb(185,48,61),Color.White,12);
         }else{
-            Btn("自动识别",495,74,126,40,()=>Detect(true),tile,ink);
+            Btn("自动识别",478,74,143,40,()=>Detect(true),tile,ink);
             Btn("检查并保存",633,74,132,40,()=>{ValidatePaths();RefreshState();},yellow,black);
             for(int j=0;j<3;j++){
                 int i=j,y=130+i*53;
@@ -293,15 +308,15 @@ class Manager : Form {
                 boxes[i].Bounds=new Rectangle(154,y+6,509,32);boxes[i].BackColor=tile;boxes[i].ForeColor=ink;
                 Controls.Add(boxes[i]);Btn("选择",676,y,89,39,()=>Browse(i),tile,ink);
             }
-            Caption("前两项分别选择 Launcher.exe 所在目录，游戏只选一个 Endfield.exe 所在目录。",30,288,735,35,10,muted);
-            Btn("复制游戏目录路径",30,340,181,45,CopyGame,tile,ink);
-            Caption("已有游戏却提示下载？复制后到原版启动器粘贴。",221,340,367,45,9,muted);
-            Btn("恢复单服  →",590,340,175,45,()=>{Online.Require(Engine.Shared(Paths()[2].TrimEnd((char)92,'/')),"此目录尚未启用双服，无需恢复。");Page(true,1);},tile,ink);
+
+            Btn("复制游戏目录路径",30,314,181,45,CopyGame,tile,ink);
+            Btn("帮助",222,314,96,45,()=>Page(true,3),tile,ink);
+            Btn("恢复单服  →",590,314,175,45,()=>{Online.Require(Engine.Shared(Paths()[2].TrimEnd((char)92,'/')),"此目录尚未启用双服，无需恢复。");Page(true,1);},tile,ink);
         }
-        status=Caption(sub==2?"":message,30,396,735,46,10,muted);ResumeLayout();
+        status=Caption(sub>=2?"":message,30,396,735,46,10,muted);ResumeLayout();
     }
     public Manager(bool preview){
-        Text="Endfield Manager  /  Beta 5";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Text="Endfield Manager  /  Beta 6";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;
         ClientSize=new Size(795,458);Font=new Font("Microsoft YaHei UI",10,FontStyle.Bold);StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
@@ -326,8 +341,8 @@ class Manager : Form {
                 f.FillPaths(new[]{@"E:\Endfield\Official",@"E:\Endfield\Bilibili",@"E:\Endfield\Game"});
                 f.status.Text="示例配置  /  两服共用一个游戏目录";
                 f.Show();
-                foreach(string name in new[]{"preview","light","settings","restore","fallback"}){
-                    f.light=name=="light";f.Page(name=="settings"||name=="restore",name=="restore"?1:name=="fallback"?2:0);if(name!="fallback")f.state.Text="当前文件  ·  官服";
+                foreach(string name in new[]{"preview","light","settings","restore","help","fallback"}){
+                    f.light=name=="light";f.Page(name=="settings"||name=="restore"||name=="help",name=="help"?3:name=="restore"?1:name=="fallback"?2:0);if(name!="fallback"&&name!="help")f.state.Text="当前文件  ·  官服";
                     using(var bmp=new Bitmap(f.ClientSize.Width,f.ClientSize.Height)){
                         using(var g=Graphics.FromImage(bmp))g.Clear(f.BackColor);
                         foreach(Control c in f.Controls)c.DrawToBitmap(bmp,c.Bounds);

@@ -2,13 +2,13 @@
 
 一个只管《明日方舟：终末地》Windows 官服与 B 服切换的小工具。非官方项目，与鹰角网络及哔哩哔哩无隶属关系。
 
-**[下载 Beta 5](https://github.com/OCgRavEN1011/Endfield-Manager/releases/tag/v0.1.0-beta.5)** · [反馈问题](https://github.com/OCgRavEN1011/Endfield-Manager/issues)
+**[下载 Beta 6](https://github.com/OCgRavEN1011/Endfield-Manager/releases/tag/v0.1.0-beta.6)** · [反馈问题](https://github.com/OCgRavEN1011/Endfield-Manager/issues)
 
 **测试范围** — 适配国服 PC 游戏版本 1.7.2。已用真实渠道文件和模拟公共资源测试两个方向的下载、切换和切回。原版启动器识别、真实账号登录、跨电脑运行仍需验证。请先备份重要文件。需要 Windows 10 或 11 x64、.NET Framework 4.8、本地可写 NTFS 目录。程序未签名。
 
 ![深色首页](preview.png)
 
-[浅色首页](light.png) · [设置](settings.png) · [所有发布版本](https://github.com/OCgRavEN1011/Endfield-Manager/releases)
+[浅色首页](light.png) · [设置](settings.png) · [路径帮助](help.png) · [所有发布版本](https://github.com/OCgRavEN1011/Endfield-Manager/releases)
 
 首页提供两个渠道、关闭全部启动器及检查更新。右上角切换深浅模式，偏好保存在本机。
 
@@ -35,7 +35,7 @@
 
 - 每次切换前退出游戏和两服启动器。「关闭全部启动器」可能结束未响应的后台进程，权限不足时请在托盘退出。
 - 工具在所选游戏目录旁新建同名加 .Switch 的目录，保留非当前渠道的程序和缓存。通过同卷目录移动共用 StreamingAssets，原游戏路径不变。另兼容旧版 Game、Channels、Manager 布局。请勿删除 .Switch，它可能装着你的原版程序。
-- 如果原版启动器提示「下载游戏」，不要点下载或卸载。完全退出两服，重新从管理器启动目标服，再到原版启动器定位同一个游戏路径。在右上角「设置」点击「复制游戏目录路径」，到原版启动器的目录选择窗口按 Ctrl+V 粘贴，确认定位。本工具不写入原版启动器的安装数据库。
+- 如果原版启动器提示「下载游戏」，不要点下载或卸载。退出游戏，确认没有下载、更新或修复任务，首页点「关闭全部启动器」。进入「设置」→「复制游戏目录路径」，返回首页重开出问题的服。在原版启动器定位已有游戏，在目录选择窗口按 Ctrl+V 粘贴并确认。详见「设置」→「帮助」。本工具不写入原版启动器的安装数据库。
 - 失败会尝试回退。若突然断电或出现 pending.log、Transit，请保留目录与日志，不要手动覆盖。首次准备失败可能留下带 .Stage- 后缀的临时目录。重新操作时会检查最近三个临时目录，并把已校验文件或未完成下载复制到新工作目录继续下载。旧临时目录不会自动删除，重试时需留出额外空间。
 - **更新或卸载游戏之前**，先切回最初安装的渠道，备份游戏和 .Switch。不要在两个渠道间混用不同版本。若游戏已更新且无法切换，请停止操作并反馈，勿手改哈希。
 - 路径只保存到本机 %LOCALAPPDATA%\EndfieldManager\paths.txt。删除该文件可重置路径设置，不会还原游戏文件。

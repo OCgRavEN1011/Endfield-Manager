@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,7 +10,7 @@ using System.Web.Script.Serialization;
 
 internal static class Online {
     internal const string GameVersion="1.7.2";
-    internal const string Tag="v0.1.0-beta.5";
+    internal const string Tag="v0.1.0-beta.6";
     internal const string Releases="https://github.com/OCgRavEN1011/Endfield-Manager/releases";
     internal static readonly string[] Sites={"https://endfield.hypergryph.com/","https://www.biligame.com/detail/?id=108406"};
     internal static string Installer(int channel){

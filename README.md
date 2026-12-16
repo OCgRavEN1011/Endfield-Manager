@@ -2,7 +2,7 @@
 
 一个只管《明日方舟：终末地》Windows 官服与 B 服切换的小工具。非官方项目，与鹰角网络及哔哩哔哩无隶属关系。
 
-**[下载 Beta 7](https://github.com/OCgRavEN1011/Endfield-Manager/releases/tag/v0.1.0-beta.7)** · [反馈问题](https://github.com/OCgRavEN1011/Endfield-Manager/issues)
+**[下载 Beta 8](https://github.com/OCgRavEN1011/Endfield-Manager/releases/tag/v0.1.0-beta.8)** · [反馈问题](https://github.com/OCgRavEN1011/Endfield-Manager/issues)
 
 **测试范围** — 适配国服 PC 游戏版本 1.7.2。已用真实渠道文件和模拟公共资源测试两个方向的下载、切换和切回。原版启动器识别、真实账号登录、跨电脑运行仍需验证。请先备份重要文件。需要 Windows 10 或 11 x64、.NET Framework 4.8、本地可写 NTFS 目录。程序未签名。
 

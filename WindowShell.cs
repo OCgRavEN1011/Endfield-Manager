@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -83,16 +83,16 @@ partial class Manager {
             using(var outline=Rounded(Width-1,Height-1,U(22)))g.DrawPath(pen,outline);
         }
         if(!shellReady)return;
-        using(var b=new SolidBrush(light?ink:yellow))
+        using(var bar=new SolidBrush(Color.FromArgb(21,22,24)))g.FillRectangle(bar,0,0,Width,U(68)); Terminal(g); using(var b=new SolidBrush(yellow))
             for(int i=0;i<3;i++){
                 int x=30+i*10;
                 g.FillPolygon(b,new[]{new Point(U(x),U(46)),new Point(U(x+9),U(24)),new Point(U(x+15),U(24)),new Point(U(x+6),U(46))});
             }
     }
     void Header(Color black){
-        var title=Caption("ENDFIELD  MANAGER",72,14,226,42,14,ink);
-        title.Font=Face(14,"Segoe UI");title.MouseDown+=DragBar;
-        var beta=Caption("BETA 07",304,22,78,26,10,light?black:yellow);
+        var title=Caption("ENDFIELD  MANAGER",72,14,226,42,14,Color.White);
+        title.BackColor=Color.FromArgb(21,22,24);title.Font=Face(14,"Segoe UI");title.MouseDown+=DragBar;
+        var beta=Caption("BETA 08",304,22,78,26,10,light?black:yellow);
         beta.BackColor=light?yellow:tile;beta.Font=Face(10,"Consolas");
         beta.TextAlign=ContentAlignment.MiddleCenter;beta.MouseDown+=DragBar;
         Btn(light?"深色模式":"浅色模式",451,17,99,36,()=>{
@@ -100,8 +100,8 @@ partial class Manager {
         },tile,ink);
         if(settings||sub!=0)Btn(sub==1||sub==3?"←  返回设置":"←  返回首页",560,17,117,36,()=>Page(sub==1||sub==3),tile,ink);
         else Btn("设置",560,17,117,36,()=>Page(true),tile,ink);
-        Btn("最小化",692,16,39,38,()=>WindowState=FormWindowState.Minimized,BackColor,ink);
-        Btn("关闭窗口",734,16,39,38,Close,BackColor,ink);
+        Btn("最小化",692,16,39,38,()=>WindowState=FormWindowState.Minimized,Color.FromArgb(21,22,24),Color.White);
+        Btn("关闭窗口",734,16,39,38,Close,Color.FromArgb(21,22,24),Color.White);
     }
     DialogResult Notice(string message,string heading="操作提示",MessageBoxButtons buttons=MessageBoxButtons.OK,
         MessageBoxIcon icon=MessageBoxIcon.None,MessageBoxDefaultButton def=MessageBoxDefaultButton.Button1){
@@ -120,7 +120,7 @@ partial class Manager {
         int h=Math.Min(238,Math.Max(76,(int)Math.Ceiling(measured/zoom)+20));
         d.ClientSize=new Size(U(486),U(h+162));d.Shape();
         var name=d.Caption(heading==Text?"操作提示":heading,28,18,380,44,15,ink);name.MouseDown+=d.DragBar;
-        d.Btn("关闭窗口",426,19,38,36,d.Close,BackColor,ink);
+        d.Btn("关闭窗口",426,19,38,36,d.Close,Color.FromArgb(21,22,24),Color.White);
         if(measured<=U(h)){
             var desc=d.Caption(message,29,64,427,h,11,muted);
             desc.Font=body;desc.UseMnemonic=false;

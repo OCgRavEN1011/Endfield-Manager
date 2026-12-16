@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
 using System.Linq;
@@ -11,7 +11,7 @@ partial class Manager : Form {
     TextBox[] boxes=new TextBox[3];
     Label status;
 
-    readonly Color yellow=Color.FromArgb(248,252,48);
+    readonly Color yellow=Color.FromArgb(255,252,0);
     Color ink,tile,muted;
     bool light,settings,checking;
     static readonly string Theme=Path.ChangeExtension(Config,"theme");
@@ -32,13 +32,13 @@ partial class Manager : Form {
         }
         protected override void Dispose(bool disposing){if(disposing)fx.Dispose();base.Dispose(disposing);}
         protected override void OnPaint(PaintEventArgs e){
-            var g=e.Graphics;g.Clear(Parent.BackColor);
+            var g=e.Graphics;g.Clear(Top<((Manager)Parent).U(68)&&((Manager)Parent).shellReady?Color.FromArgb(21,22,24):Parent.BackColor);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             var host=(Manager)Parent;
             var unit=new Func<int,int>(host.U);
             if(Text=="关闭窗口"||Text=="最小化"){
-                bool over=ClientRectangle.Contains(PointToClient(Cursor.Position));
-                if(over)using(var b=new SolidBrush(Text=="关闭窗口"?Color.FromArgb(194,49,63):host.tile))
+                g.Clear(BackColor);bool over=ClientRectangle.Contains(PointToClient(Cursor.Position));
+                if(over)using(var b=new SolidBrush(Text=="关闭窗口"?Color.FromArgb(194,49,63):Color.FromArgb(66,68,71)))
                 using(var p=Rounded(Width,Height,unit(16)))g.FillPath(b,p);
                 int cx=Width/2,cy=Height/2,r=unit(6);
                 using(var pen=new Pen(over&&Text=="关闭窗口"?Color.White:ForeColor,Math.Max(1.45f,1.5f*host.zoom))){
@@ -50,27 +50,22 @@ partial class Manager : Form {
             }
             int d=unit(code==null?19:32);
             using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
-                path.AddArc(0,0,d,d,180,90);path.AddArc(Width-d-1,0,d,d,270,90);
-                path.AddArc(Width-d-1,Height-d-1,d,d,0,90);path.AddArc(0,Height-d-1,d,d,90,90);path.CloseFigure();
+                path.AddLines(new[]{new Point(0,0),new Point(Width,0),new Point(Width,Height-d/2),new Point(Width-d/2,Height),new Point(0,Height)});
+                path.CloseFigure();
                 using(var b=new SolidBrush(BackColor))g.FillPath(b,path);
                 using(var b=new SolidBrush(Color.FromArgb(MouseButtons==MouseButtons.Left&&lift>0?50:lift*3,ForeColor)))g.FillPath(b,path);
-                if(code!=null){
-                    g.SetClip(path);
-                    using(var pen=new Pen(Color.FromArgb(18,ForeColor),unit(2)))
-                        for(int j=0;j<12;j++)g.DrawLine(pen,unit(204+j*10),Height,unit(278+j*10),0);
-                    g.ResetClip();
-                }
                 if(Focused&&ShowFocusCues)using(var pen=new Pen(ForeColor,3))g.DrawPath(pen,path);
             }
             var center=TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine;
             if(code==null)TextRenderer.DrawText(g,Text,Font,ClientRectangle,ForeColor,center);
             else{
-                using(var f=host.Face(11,"Consolas"))TextRenderer.DrawText(g,code,f,new Point(unit(23),unit(19)),ForeColor);
-                TextRenderer.DrawText(g,Text,Font,new Point(unit(20),unit(59)),ForeColor);
-                using(var pen=new Pen(ForeColor,2.4f*host.zoom)){
-                    int x=Width-unit(42-lift),y=unit(80),r=unit(9);
-                    g.DrawLine(pen,x-unit(31),y,x,y);
-                    g.DrawLines(pen,new[]{new Point(x-r,y-r),new Point(x,y),new Point(x-r,y+r)});
+                using(var f=host.Face(24,"Arial"))TextRenderer.DrawText(g,code.Substring(0,2),f,new Point(unit(12),unit(20)),ForeColor.GetBrightness()>.5f?Color.Silver:ControlPaint.Dark(BackColor));
+                using(var f=host.Face(9,"Consolas"))TextRenderer.DrawText(g,code.Substring(2),f,new Point(unit(81),unit(14)),ForeColor);
+                TextRenderer.DrawText(g,Text,Font,new Point(unit(78),unit(32)),ForeColor);
+                using(var pen=new Pen(ForeColor,2f*host.zoom)){
+                    int x=Width-unit(34-lift),y=unit(34),r=unit(11);
+                    g.DrawLine(pen,x-unit(16),y+unit(16),x,y);
+                    g.DrawLines(pen,new[]{new Point(x-r,y),new Point(x,y),new Point(x,y+r)});
                 }
             }
         }
@@ -236,7 +231,7 @@ partial class Manager : Form {
     Label state;
     void RefreshState(){
         int k=Engine.ValidGame(Paths()[2])?Engine.Kind(Paths()[2]):-1;
-        state.Text=k<0?"待定位游戏":(k==0?"当前文件  ·  官服":"当前文件  ·  B 服");
+        SetChannel(k);if(!settings&&sub==0)return;state.Text=k<0?"待定位游戏":(k==0?"当前文件  ·  官服":"当前文件  ·  B 服");
     }
     int sub;
     void Restore(int keep){
@@ -283,7 +278,7 @@ partial class Manager : Form {
         ink=light?Color.FromArgb(25,29,35):Color.WhiteSmoke;
         tile=light?Color.White:Color.FromArgb(47,52,57);
         muted=light?Color.FromArgb(80,87,96):Color.FromArgb(180,190,197);
-        BackColor=light?Color.FromArgb(233,236,238):Color.FromArgb(22,25,29);
+        BackColor=light?Color.FromArgb(238,239,236):Color.FromArgb(32,34,36);
         var black=Color.FromArgb(26,29,31);
         Header(black);
         state=Caption("",30,75,410,35,12,ink);RefreshState();
@@ -300,7 +295,7 @@ partial class Manager : Form {
                 "管理器会查本机安装记录和常见目录，寻找两个启动器与一份游戏。不会扫描整个硬盘。",
                 "两个启动器分别选 Launcher.exe 所在目录。游戏选含 Endfield.exe 和 Endfield_Data 的目录。\n缺启动器就回首页点对应服下载。没有游戏时，用任一原版启动器装一份。",
                 "① 别点下载。确认游戏未运行，且没有下载、更新或修复任务后，在管理器首页点「关闭全部启动器」。\n② 点右上角「设置」→「复制游戏目录路径」，再点「返回首页」。\n③ 从管理器重新启动出问题的服。在原版启动器中选择定位已有游戏。\n④ 在目录选择窗口按 Ctrl+V 粘贴，确认路径后查看是否恢复「开始游戏」。",
-                "先退出游戏，确认没有下载、更新或修复任务，再关闭全部启动器，从首页选服。"};
+                "确认游戏未运行且没有下载、更新或修复任务，再关闭全部启动器，从首页选服。"};
             int y=115;
             for(int i=0;i<titles.Length;i++){
                 Caption(titles[i],30,y,735,26,11,light?ink:yellow);
@@ -314,11 +309,14 @@ partial class Manager : Form {
             Caption("你可以返回首页重试，或前往发布页下载最新版本。",30,180,735,35,10,muted);
             Btn("打开发布页  →",30,250,196,51,()=>OpenLink(Online.Releases),yellow,black,12);
         }else if(!settings){
-            Btn("启动官服",30,124,360,134,()=>Launch(0),yellow,black,21,"01    /    OFFICIAL");
-            Btn("启动 B 服",405,124,360,134,()=>Launch(1),tile,ink,21,"02    /    BILIBILI");
-            Caption("切服前请退出游戏。下载、更新或修复期间，请勿关闭启动器。",30,276,735,34,10,muted);
-            Btn("检查更新",30,325,145,50,()=>Updates(true),tile,ink,11);
-            Btn("关闭全部启动器",540,325,225,50,StopAll,Color.FromArgb(185,48,61),Color.White,12);
+            state.Bounds=Box(117,249,128,30);state.TextAlign=ContentAlignment.MiddleCenter;
+            Caption("选择启动渠道",354,82,410,42,18,ink);
+            Btn("启动官服",356,132,409,82,()=>Launch(0),tile,ink,16,"01OFFICIAL");
+            Btn("启动 B 服",356,226,409,82,()=>Launch(1),tile,ink,16,"02BILIBILI");
+            SetChannel(channel);
+            Caption("切服前请关闭两个启动器。下载、更新或修复期间请勿关闭。",356,315,420,30,9,muted);
+            Btn("检查更新",30,376,120,40,()=>Updates(true),tile,ink,10);
+            Btn("关闭全部启动器",594,376,171,40,StopAll,Color.FromArgb(185,48,61),Color.White,11);
         }else{
             Btn("自动识别",478,74,143,40,()=>Detect(true),tile,ink);
             Btn("检查并保存",633,74,132,40,()=>{ValidatePaths();RefreshState();},yellow,black);
@@ -334,12 +332,12 @@ partial class Manager : Form {
             Btn("恢复单服  →",590,314,175,45,()=>{Online.Require(Engine.Shared(Paths()[2].TrimEnd((char)92,'/')),"此目录尚未启用双服，无需恢复。");Page(true,1);},tile,ink);
         }
         status=Caption(sub>=2?"":message,30,383,735,43,10,muted);
-        status.Visible=sub<2;
+        if(!settings&&sub==0)status.Bounds=Box(160,365,425,65);status.Visible=sub<2;
         status.TextChanged+=delegate{expiry.Stop();if(status.Text.Length>0)expiry.Start();};
         ResumeLayout();Invalidate();
     }
     public Manager(bool preview){
-        Text="Endfield Manager  /  Beta 7";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Text="Endfield Manager  /  Beta 8";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;
         ClientSize=new Size(795,458);Font=new Font("Microsoft YaHei UI",10,FontStyle.Bold);StartPosition=FormStartPosition.CenterScreen;
         FormBorderStyle=FormBorderStyle.None;MaximizeBox=false;
@@ -348,7 +346,7 @@ partial class Manager : Form {
             boxes[i].TextChanged+=delegate{if(status!=null)status.Text="路径已更改，请检查并保存。";};
         }
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(working)e.Cancel=true;};
-        StartShell(preview);if(preview){Page(false);return;}
+        InitDial();StartShell(preview);if(preview){Page(false);return;}
         try{light=File.Exists(Theme)&&File.ReadAllText(Theme)=="light";}catch(IOException){}
         Page(false);
         try{if(File.Exists(Config)){var p=Engine.Normalize(File.ReadAllLines(Config));FillPaths(p);
@@ -360,11 +358,14 @@ partial class Manager : Form {
     void Snapshot(string name){
         using(var bmp=new Bitmap(Width,Height)){
             DrawToBitmap(bmp,ClientRectangle);
-            using(var g=Graphics.FromImage(bmp)){
-                g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
-                using(var p=Rounded(Width,Height,U(26))){
-                    g.SetClip(p,System.Drawing.Drawing2D.CombineMode.Exclude);
-                    g.FillRectangle(Brushes.Transparent,ClientRectangle);
+            int r=U(13);
+            for(int x=0;x<r;x++)for(int y=0;y<r;y++){
+                double dx=r-x-.5,dy=r-y-.5;
+                int alpha=(int)(255*Math.Max(0,Math.Min(1,r+.5-Math.Sqrt(dx*dx+dy*dy))));
+                if(alpha==255)continue;
+                foreach(int col in new[]{x,Width-1-x}){
+                    bmp.SetPixel(col,y,Color.FromArgb(alpha,bmp.GetPixel(r,y)));
+                    bmp.SetPixel(col,Height-1-y,Color.FromArgb(alpha,BackColor));
                 }
             }
             bmp.Save(Path.GetFullPath(name+".png"));
@@ -380,7 +381,7 @@ partial class Manager : Form {
                 f.Show();
                 foreach(string name in new[]{"preview","light","settings","restore","help","fallback"}){
                     f.light=name=="light";f.Page(name=="settings"||name=="restore"||name=="help",name=="help"?3:name=="restore"?1:name=="fallback"?2:0);if(name!="fallback"&&name!="help")f.state.Text="当前文件  ·  官服";
-                    f.Snapshot(name);
+                    if(name=="light"||name=="preview")f.SetChannel(name=="light"?0:1,true);f.Snapshot(name);
                     if(name=="preview"||name=="light"){
                         using(var prompt=f.CreateNotice("要通过浏览器下载原版启动器吗？下载后请自行安装。","缺少启动器",MessageBoxButtons.YesNo)){
                             prompt.Show();prompt.Snapshot(name+"-prompt");

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -11,10 +11,15 @@ class Shutdown {
  [DllImport("kernel32.dll",SetLastError=true)]static extern IntPtr OpenProcess(uint rights,bool inherit,int id);
  [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]static extern bool QueryFullProcessImageName(IntPtr h,int flags,StringBuilder path,ref int len);
  [DllImport("kernel32.dll")]static extern bool CloseHandle(IntPtr h);
+ [DllImport("kernel32.dll",SetLastError=true)]static extern bool TerminateProcess(IntPtr handle,uint exitCode);
+ static string Image(IntPtr handle){
+ var b=new StringBuilder(4096);int n=b.Capacity;
+ return QueryFullProcessImageName(handle,0,b,ref n)?b.ToString():"";
+ }
  static string Image(Process p){
  var h=OpenProcess(4096,false,p.Id);
  if(h==IntPtr.Zero)return "";
- try{var b=new StringBuilder(4096);int n=b.Capacity;return QueryFullProcessImageName(h,0,b,ref n)?b.ToString():"";}finally{CloseHandle(h);}
+ try{return Image(h);}finally{CloseHandle(h);}
  }
  static bool Match(string path){
  var roots=Dirs.Where(d=>!String.IsNullOrWhiteSpace(d) && Engine.Launcher(d)).Select(d=>Path.GetFullPath(d).TrimEnd((char)92)+Path.DirectorySeparatorChar);
@@ -32,10 +37,19 @@ class Shutdown {
  foreach(var p in items)try{if(p.MainWindowHandle!=IntPtr.Zero)p.CloseMainWindow();}catch{}
  Thread.Sleep(1100);
  if(Busy())return 2;
- foreach(var p in items)try{
+ foreach(var p in items){
      if(Busy())return 2;
-     if(!p.HasExited&&Match(Image(p)))p.Kill();
- }catch{}
+     // HasExited needs broader access on .NET Framework. Revalidate the exact image on the same limited handle.
+     var h=OpenProcess(0x1000 | 0x0001,false,p.Id);
+     if(h==IntPtr.Zero)continue;
+     try{
+         string path=Image(h);
+         if(Match(path) && new[]{"Games.exe","Launcher.exe","GamesPerf.exe","QtWebEngineProcess.exe"}.Contains(Path.GetFileName(path),StringComparer.OrdinalIgnoreCase)){
+             if(Busy())return 2;
+             TerminateProcess(h,1);
+         }
+     }finally{CloseHandle(h);}
+ }
  Thread.Sleep(750);
  if(Active().Length==0)return 1;
  return 3;

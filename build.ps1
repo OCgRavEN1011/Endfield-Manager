@@ -3,7 +3,7 @@ Set-Location $PSScriptRoot
 $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 if (!(Test-Path $csc)) { throw 'Requires Windows x64 with .NET Framework 4.8' }
 New-Item -Path bin -ItemType Directory -Force | Out-Null
-& $csc /nologo /target:winexe /platform:anycpu /optimize+ /win32icon:assets\Endfield.ico /out:bin\EndfieldManager.exe Manager.cs Engine.cs Shutdown.cs Online.cs /r:System.Web.Extensions.dll /resource:assets\Official.txt,Official.txt /resource:assets\Bilibili.txt,Bilibili.txt /resource:assets\Streaming.txt,Streaming.txt
+& $csc /nologo /target:winexe /platform:anycpu /optimize+ /win32icon:assets\Endfield.ico /out:bin\EndfieldManager.exe Manager.cs WindowShell.cs Engine.cs Shutdown.cs Online.cs /r:System.Web.Extensions.dll /resource:assets\Official.txt,Official.txt /resource:assets\Bilibili.txt,Bilibili.txt /resource:assets\Streaming.txt,Streaming.txt
 if ($LASTEXITCODE) { throw 'Build failed' }
 & $csc /nologo /out:bin\Tests.exe Tests.cs Engine.cs Shutdown.cs Online.cs /r:System.Web.Extensions.dll /resource:assets\Official.txt,Official.txt /resource:assets\Bilibili.txt,Bilibili.txt /resource:assets\Streaming.txt,Streaming.txt
 if ($LASTEXITCODE) { throw 'Test build failed' }

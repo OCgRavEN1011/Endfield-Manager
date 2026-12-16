@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 
-class Manager : Form {
+partial class Manager : Form {
     static readonly string Config=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EndfieldManager","paths.txt");
     TextBox[] boxes=new TextBox[3];
     Label status;
@@ -16,7 +16,7 @@ class Manager : Form {
     bool light,settings,checking;
     static readonly string Theme=Path.ChangeExtension(Config,"theme");
     Label Caption(string text,int x,int y,int width,int height,float size,Color color){
-        var l=new Label{Bounds=new Rectangle(x,y,width,height),Text=text,Font=new Font("Microsoft YaHei UI",size,FontStyle.Bold),ForeColor=color,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true};
+        var l=new Label{Bounds=Box(x,y,width,height),Text=text,Font=Face(size),ForeColor=color,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true,UseMnemonic=false};
         Controls.Add(l);return l;
     }
     class ActionButton:Button{
@@ -34,26 +34,51 @@ class Manager : Form {
         protected override void OnPaint(PaintEventArgs e){
             var g=e.Graphics;g.Clear(Parent.BackColor);
             g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
-            int d=code==null?18:30;
+            var host=(Manager)Parent;
+            var unit=new Func<int,int>(host.U);
+            if(Text=="关闭窗口"||Text=="最小化"){
+                bool over=ClientRectangle.Contains(PointToClient(Cursor.Position));
+                if(over)using(var b=new SolidBrush(Text=="关闭窗口"?Color.FromArgb(194,49,63):host.tile))
+                using(var p=Rounded(Width,Height,unit(16)))g.FillPath(b,p);
+                int cx=Width/2,cy=Height/2,r=unit(6);
+                using(var pen=new Pen(over&&Text=="关闭窗口"?Color.White:ForeColor,Math.Max(1.45f,1.5f*host.zoom))){
+                    if(Text=="最小化")g.DrawLine(pen,cx-r,cy,cx+r,cy);
+                    else{g.DrawLine(pen,cx-r,cy-r,cx+r,cy+r);g.DrawLine(pen,cx+r,cy-r,cx-r,cy+r);}
+                }
+                if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
+                return;
+            }
+            int d=unit(code==null?19:32);
             using(var path=new System.Drawing.Drawing2D.GraphicsPath()){
                 path.AddArc(0,0,d,d,180,90);path.AddArc(Width-d-1,0,d,d,270,90);
                 path.AddArc(Width-d-1,Height-d-1,d,d,0,90);path.AddArc(0,Height-d-1,d,d,90,90);path.CloseFigure();
                 using(var b=new SolidBrush(BackColor))g.FillPath(b,path);
                 using(var b=new SolidBrush(Color.FromArgb(MouseButtons==MouseButtons.Left&&lift>0?50:lift*3,ForeColor)))g.FillPath(b,path);
+                if(code!=null){
+                    g.SetClip(path);
+                    using(var pen=new Pen(Color.FromArgb(18,ForeColor),unit(2)))
+                        for(int j=0;j<12;j++)g.DrawLine(pen,unit(204+j*10),Height,unit(278+j*10),0);
+                    g.ResetClip();
+                }
                 if(Focused&&ShowFocusCues)using(var pen=new Pen(ForeColor,3))g.DrawPath(pen,path);
             }
             var center=TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine;
             if(code==null)TextRenderer.DrawText(g,Text,Font,ClientRectangle,ForeColor,center);
             else{
-                using(var f=new Font("Consolas",11,FontStyle.Bold))TextRenderer.DrawText(g,code,f,new Point(23,19),ForeColor);
-                TextRenderer.DrawText(g,Text,Font,new Point(20,59),ForeColor);
-                TextRenderer.DrawText(g,"→",Font,new Point(Width-76+lift,56),ForeColor);
+                using(var f=host.Face(11,"Consolas"))TextRenderer.DrawText(g,code,f,new Point(unit(23),unit(19)),ForeColor);
+                TextRenderer.DrawText(g,Text,Font,new Point(unit(20),unit(59)),ForeColor);
+                using(var pen=new Pen(ForeColor,2.4f*host.zoom)){
+                    int x=Width-unit(42-lift),y=unit(80),r=unit(9);
+                    g.DrawLine(pen,x-unit(31),y,x,y);
+                    g.DrawLines(pen,new[]{new Point(x-r,y-r),new Point(x,y),new Point(x-r,y+r)});
+                }
             }
         }
     }
     void Btn(string title,int x,int y,int w,int h,Action action,Color bg,Color fg,float size=10,string code=null){
-        var b=new ActionButton{Text=title,code=code,Bounds=new Rectangle(x,y,w,h),Font=new Font("Microsoft YaHei UI",size,FontStyle.Bold),BackColor=bg,ForeColor=fg,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
-        b.Click+=delegate{try{action();}catch(Exception ex){MessageBox.Show(ex.Message,Text);}};
+        var b=new ActionButton{Text=title,code=code,Bounds=Box(x,y,w,h),Font=Face(size),BackColor=bg,ForeColor=fg,FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand};
+        b.Click+=delegate{try{
+            action();}catch(Exception ex){Notice(ex.Message,Text);}};
         Controls.Add(b);
     }
     string[] Paths(){return boxes.Select(b=>b.Text.Trim().Trim('"')).ToArray();}
@@ -123,10 +148,10 @@ class Manager : Form {
         if(working)return; if(checking){if(manual){explicitCheck=true;status.Text="正在检查更新…";}return;} checking=true;explicitCheck=manual;if(manual)status.Text="正在检查更新…";
         try{
             string newer=await System.Threading.Tasks.Task.Run(()=>Online.NewRelease());
-            if(working||IsDisposed||!Enabled||sub==1)return;
+            if(working||IsDisposed||!Enabled||sub==1||sub==3)return;
             if(newer!=null){
                 status.Text="发现新版本  ·  "+newer;
-                if(MessageBox.Show(this,"发现 "+newer+"。自动下载并校验更新包？下载后请退出旧版，再手动替换。","Endfield Manager",MessageBoxButtons.YesNo)==DialogResult.Yes){
+                if(Notice("发现 "+newer+"。自动下载并校验更新包？下载后请退出旧版，再手动替换。","Endfield Manager",MessageBoxButtons.YesNo)==DialogResult.Yes){
                     working=true;Enabled=false;status.Text="正在下载并校验 "+newer;
                     try{
                         var folder=Path.Combine(Path.GetDirectoryName(Config),"Updates",newer);
@@ -137,7 +162,7 @@ class Manager : Form {
                 }
             }else if(explicitCheck)status.Text="已是最新版本  ·  "+Online.Tag+"     支持游戏 "+Online.GameVersion;
         }catch(Exception){
-            if(!IsDisposed&&!working&&sub!=1){
+            if(!IsDisposed&&!working&&sub!=1&&sub!=3){
                 if(explicitCheck||status.Text.StartsWith("正在下载并校验")){
                     status.Text="更新未完成，当前版本仍可使用。";
                     Page(false,2);
@@ -160,7 +185,7 @@ class Manager : Form {
                 string[] found;var detected=Engine.Detect(AppDomain.CurrentDomain.BaseDirectory,p,out found);
                 if(Engine.Launcher(detected[i])){boxes[i].Text=detected[i];Page(true);status.Text="发现启动器，请核对路径后保存，再返回首页启动。";return;}
                 string name=i==0?"鹰角官网":"哔哩哔哩游戏中心";
-                if(MessageBox.Show(this,"未找到启动器。已安装可点「选择」手动定位。要通过浏览器从"+name+"下载启动器吗？不会自动安装或下载游戏本体。","缺少启动器",MessageBoxButtons.YesNo)==DialogResult.Yes){
+                if(Notice("未找到启动器。已安装可点「选择」手动定位。要通过浏览器从"+name+"下载启动器吗？不会自动安装或下载游戏本体。","缺少启动器",MessageBoxButtons.YesNo)==DialogResult.Yes){
                     string url;
                     try{url=await System.Threading.Tasks.Task.Run(()=>Online.Installer(i));}
                     catch{url=Online.Sites[i];}
@@ -170,7 +195,7 @@ class Manager : Form {
                 return;
             }
             if(!Engine.Exists(game,"Endfield.exe")||!Directory.Exists(Engine.P(game,Engine.Assets+@"\VFS"))){
-                MessageBox.Show("未找到完整游戏。请选择游戏目录，或用任一原版启动器自行安装一份。本工具不会下载游戏本体。");return;
+                Notice("未找到完整游戏。请选择游戏目录，或用任一原版启动器自行安装一份。本工具不会下载游戏本体。");return;
             }
             if(p[1-i].Length>0&&Engine.Same(p[i],p[1-i]))throw new IOException("两个启动器不能使用同一目录。");
             foreach(var dir in new[]{p[0],p[1],AppDomain.CurrentDomain.BaseDirectory})
@@ -181,7 +206,7 @@ class Manager : Form {
             if(!Engine.Shared(game)&&original!=i){
                 Online.Require(original>=0,"渠道无法识别，请用原版启动器核对安装。");
                 string size=(Payload.Amount(i)/1048576.0).ToString("F0");
-                if(MessageBox.Show(this,"将从鹰角服务器获取约 "+size+" MiB 的差异文件，复用本机资源，不下载完整游戏。\n\n工具会在游戏目录旁创建 .Switch，切换时移动渠道目录。请备份重要数据，不要同时打开原版启动器。继续吗？","首次切换",MessageBoxButtons.YesNo,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                if(Notice("将从鹰角服务器获取约 "+size+" MiB 的差异文件，复用本机资源，不下载完整游戏。\n\n工具会在游戏目录旁创建 .Switch，切换时移动渠道目录。请备份重要数据，不要同时打开原版启动器。继续吗？","首次切换",MessageBoxButtons.YesNo,MessageBoxIcon.Information,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
                 var progress=new Progress<string>(s=>{if(working)status.Text=s;});
                 await System.Threading.Tasks.Task.Run(()=>Payload.Prepare(game,i,s=>((IProgress<string>)progress).Report(s)));
             }
@@ -197,15 +222,15 @@ class Manager : Form {
             }
             Process.Start(new ProcessStartInfo(Engine.P(p[i],"Launcher.exe")){WorkingDirectory=p[i],UseShellExecute=true});
             status.Text="已请求打开"+(i==0?"官服":"B 服")+"启动器。若已有游戏却提示下载，请看「设置 → 帮助」。";
-        }catch(Exception e){status.Text="操作未完成，请查看提示。";MessageBox.Show(e.Message,Text);}
+        }catch(Exception e){status.Text="操作未完成，请查看提示。";Notice(e.Message,Text);}
         finally{working=false;Enabled=true;RefreshState();}
     }
     async void StopAll(){
-        if(MessageBox.Show("将关闭所选目录中的两个启动器，必要时结束其后台进程。请确认没有下载、更新或修复任务。","关闭启动器",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
-        Enabled=false;
+        if(working)return;
+        working=true;Enabled=false;status.Text="正在关闭启动器…";
         try{Shutdown.Dirs=Paths().Take(2).ToArray();int n=await System.Threading.Tasks.Task.Run(()=>Shutdown.CloseAll());
-            status.Text=new[]{"未找到所选目录下的启动器进程。","已关闭所选启动器。","游戏或更新程序正在运行，已停止关闭。","请从系统托盘手动退出剩余启动器。"}[n];
-        }catch(Exception e){MessageBox.Show(e.Message);}finally{Enabled=true;}
+            status.Text=new[]{"当前没有需要关闭的启动器。","已关闭所选启动器。","游戏或更新程序正在运行，已停止关闭。","请从系统托盘手动退出剩余启动器。"}[n];
+        }catch(Exception e){status.Text="未能关闭启动器："+e.Message;}finally{working=false;Enabled=true;}
     }
 
     Label state;
@@ -225,7 +250,7 @@ class Manager : Form {
         Online.Require(Engine.Launcher(paths[keep]),"请先在设置中选择要保留的启动器。");
         Payload.Idle();
         string action=k==keep?"将停用双服切换。":"将先切换到"+name+"，再停用双服切换。";
-        if(MessageBox.Show(this,action+"\n"+game+"\n\n请确认已测试过"+name+"，可以正常进入游戏。\n备用文件会保留，重新切服可能需要下载差异文件。","确认只保留"+name+"？",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
+        if(Notice(action+"\n"+game+"\n\n请确认已测试过"+name+"，可以正常进入游戏。\n备用文件会保留，重新切服可能需要下载差异文件。","确认只保留"+name+"？",MessageBoxButtons.OKCancel,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.OK)return;
         ApplyRestore(keep,k,game,paths,name);
     }
     async void ApplyRestore(int keep,int k,string game,string[] paths,string name){
@@ -244,14 +269,14 @@ class Manager : Form {
                 return Engine.Detach(game,keep);
             });
             Page(false);status.Text="已恢复"+name+"。请用原版启动器验证。";
-            MessageBox.Show(status.Text+"\n备用文件保留在：\n"+saved);
-        }catch(Exception ex){status.Text="恢复未完成，请核对当前渠道。";MessageBox.Show(ex.Message,Text);}
+            Notice(status.Text+"\n备用文件保留在：\n"+saved);
+        }catch(Exception ex){status.Text="恢复未完成，请核对当前渠道。";Notice(ex.Message,Text);}
         finally{working=false;Enabled=true;RefreshState();}
     }
     void Page(bool maintenance,int detail=0){
+        string message=status==null||settings!=maintenance||detail!=sub?"":status.Text;
         sub=detail;
         settings=maintenance;
-        string message=status==null?"":status.Text;
         SuspendLayout();
         foreach(var b in boxes)Controls.Remove(b);
         foreach(var c in Controls.Cast<Control>().ToArray())c.Dispose();
@@ -260,12 +285,7 @@ class Manager : Form {
         muted=light?Color.FromArgb(80,87,96):Color.FromArgb(180,190,197);
         BackColor=light?Color.FromArgb(233,236,238):Color.FromArgb(22,25,29);
         var black=Color.FromArgb(26,29,31);
-        Caption("///",27,15,46,42,17,light?black:yellow);
-        Caption("ENDFIELD  MANAGER",72,15,285,42,15,ink);
-        Caption("BETA  06",343,15,100,42,10,muted);
-        Btn(light?"深色模式":"浅色模式",settings||sub!=0?657:531,18,108,37,()=>{light=!light;Page(settings,sub);Directory.CreateDirectory(Path.GetDirectoryName(Config));File.WriteAllText(Theme,light?"light":"dark");},tile,ink);
-        if(settings||sub!=0)Btn(sub==1||sub==3?"←  返回设置":"←  返回首页",500,18,142,37,()=>Page(sub==1||sub==3),tile,ink);
-        else Btn("设置",655,18,110,37,()=>Page(true),tile,ink);
+        Header(black);
         state=Caption("",30,75,410,35,12,ink);RefreshState();
         if(sub==1){
             Caption("你想保留哪个服？",30,121,725,50,19,ink);
@@ -281,7 +301,7 @@ class Manager : Form {
                 "两个启动器分别选 Launcher.exe 所在目录。游戏选含 Endfield.exe 和 Endfield_Data 的目录。\n缺启动器就回首页点对应服下载。没有游戏时，用任一原版启动器装一份。",
                 "① 别点下载。确认游戏未运行，且没有下载、更新或修复任务后，在管理器首页点「关闭全部启动器」。\n② 点右上角「设置」→「复制游戏目录路径」，再点「返回首页」。\n③ 从管理器重新启动出问题的服。在原版启动器中选择定位已有游戏。\n④ 在目录选择窗口按 Ctrl+V 粘贴，确认路径后查看是否恢复「开始游戏」。",
                 "先退出游戏，确认没有下载、更新或修复任务，再关闭全部启动器，从首页选服。"};
-            int y=105;
+            int y=115;
             for(int i=0;i<titles.Length;i++){
                 Caption(titles[i],30,y,735,26,11,light?ink:yellow);
                 int h=i==2?84:i==1?43:25;
@@ -305,7 +325,7 @@ class Manager : Form {
             for(int j=0;j<3;j++){
                 int i=j,y=130+i*53;
                 Caption(new[]{"官服启动器","B 服启动器","游戏目录"}[i],30,y,120,40,10,ink);
-                boxes[i].Bounds=new Rectangle(154,y+6,509,32);boxes[i].BackColor=tile;boxes[i].ForeColor=ink;
+                boxes[i].Bounds=Box(154,y+6,509,32);boxes[i].BackColor=tile;boxes[i].ForeColor=ink;
                 Controls.Add(boxes[i]);Btn("选择",676,y,89,39,()=>Browse(i),tile,ink);
             }
 
@@ -313,19 +333,22 @@ class Manager : Form {
             Btn("帮助",222,314,96,45,()=>Page(true,3),tile,ink);
             Btn("恢复单服  →",590,314,175,45,()=>{Online.Require(Engine.Shared(Paths()[2].TrimEnd((char)92,'/')),"此目录尚未启用双服，无需恢复。");Page(true,1);},tile,ink);
         }
-        status=Caption(sub>=2?"":message,30,396,735,46,10,muted);ResumeLayout();
+        status=Caption(sub>=2?"":message,30,383,735,43,10,muted);
+        status.Visible=sub<2;
+        status.TextChanged+=delegate{expiry.Stop();if(status.Text.Length>0)expiry.Start();};
+        ResumeLayout();Invalidate();
     }
     public Manager(bool preview){
-        Text="Endfield Manager  /  Beta 6";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        Text="Endfield Manager  /  Beta 7";Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode=AutoScaleMode.None;DoubleBuffered=true;
         ClientSize=new Size(795,458);Font=new Font("Microsoft YaHei UI",10,FontStyle.Bold);StartPosition=FormStartPosition.CenterScreen;
-        FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;
+        FormBorderStyle=FormBorderStyle.None;MaximizeBox=false;
         for(int i=0;i<3;i++){
             boxes[i]=new TextBox{Font=new Font("Microsoft YaHei UI",10),BorderStyle=BorderStyle.FixedSingle};
             boxes[i].TextChanged+=delegate{if(status!=null)status.Text="路径已更改，请检查并保存。";};
         }
         FormClosing+=delegate(object sender,FormClosingEventArgs e){if(working)e.Cancel=true;};
-        if(preview){Page(false);return;}
+        StartShell(preview);if(preview){Page(false);return;}
         try{light=File.Exists(Theme)&&File.ReadAllText(Theme)=="light";}catch(IOException){}
         Page(false);
         try{if(File.Exists(Config)){var p=Engine.Normalize(File.ReadAllLines(Config));FillPaths(p);
@@ -334,25 +357,40 @@ class Manager : Form {
         }else Detect();}catch(Exception e){status.Text=e.Message;}
         RefreshState();if(!settings&&!Engine.ValidGame(Paths()[2])&&(Engine.Launcher(Paths()[0])||Engine.Launcher(Paths()[1])))Page(true);
     }
+    void Snapshot(string name){
+        using(var bmp=new Bitmap(Width,Height)){
+            DrawToBitmap(bmp,ClientRectangle);
+            using(var g=Graphics.FromImage(bmp)){
+                g.CompositingMode=System.Drawing.Drawing2D.CompositingMode.SourceCopy;
+                using(var p=Rounded(Width,Height,U(26))){
+                    g.SetClip(p,System.Drawing.Drawing2D.CombineMode.Exclude);
+                    g.FillRectangle(Brushes.Transparent,ClientRectangle);
+                }
+            }
+            bmp.Save(Path.GetFullPath(name+".png"));
+        }
+    }
     [STAThread] static void Main(string[] args){
-        Application.EnableVisualStyles(); Online.Init();
-        if(args.Length==1&&args[0]=="--preview"){
+        EnableDpi();Application.EnableVisualStyles(); Online.Init();
+        if(args.Length>=1&&args[0]=="--preview"){
             using(var f=new Manager(true)){
                 f.FillPaths(new[]{@"E:\Endfield\Official",@"E:\Endfield\Bilibili",@"E:\Endfield\Game"});
-                f.status.Text="示例配置  /  两服共用一个游戏目录";
+                f.status.Text="";
+                if(args.Length==2)f.ResizeUI(int.Parse(args[1])/100f,new Rectangle(0,0,5000,5000));
                 f.Show();
                 foreach(string name in new[]{"preview","light","settings","restore","help","fallback"}){
                     f.light=name=="light";f.Page(name=="settings"||name=="restore"||name=="help",name=="help"?3:name=="restore"?1:name=="fallback"?2:0);if(name!="fallback"&&name!="help")f.state.Text="当前文件  ·  官服";
-                    using(var bmp=new Bitmap(f.ClientSize.Width,f.ClientSize.Height)){
-                        using(var g=Graphics.FromImage(bmp))g.Clear(f.BackColor);
-                        foreach(Control c in f.Controls)c.DrawToBitmap(bmp,c.Bounds);
-                        bmp.Save(Path.GetFullPath(name+".png"));
+                    f.Snapshot(name);
+                    if(name=="preview"||name=="light"){
+                        using(var prompt=f.CreateNotice("要通过浏览器下载原版启动器吗？下载后请自行安装。","缺少启动器",MessageBoxButtons.YesNo)){
+                            prompt.Show();prompt.Snapshot(name+"-prompt");
+                        }
                     }
                 }
             }return;
         }
         using(var mutex=new Mutex(false,@"Local\EndfieldSingleGame")){
-            if(!mutex.WaitOne(0)){MessageBox.Show("切换器已在运行。");return;}
+            if(!mutex.WaitOne(0)){using(var other=new Manager(true))other.Notice("切换器已在运行。请使用已打开的窗口。");return;}
             try{using(var f=new Manager(false)){
                 f.Shown+=delegate{f.Updates(false);};Application.Run(f);
             }}finally{mutex.ReleaseMutex();}

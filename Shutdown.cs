@@ -32,7 +32,10 @@ class Shutdown {
  foreach(var p in items)try{if(p.MainWindowHandle!=IntPtr.Zero)p.CloseMainWindow();}catch{}
  Thread.Sleep(1100);
  if(Busy())return 2;
- foreach(var p in Active())try{if(Match(Image(p)))p.Kill();}catch{}
+ foreach(var p in items)try{
+     if(Busy())return 2;
+     if(!p.HasExited&&Match(Image(p)))p.Kill();
+ }catch{}
  Thread.Sleep(750);
  if(Active().Length==0)return 1;
  return 3;

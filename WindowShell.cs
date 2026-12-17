@@ -92,7 +92,7 @@ partial class Manager {
     void Header(Color black){
         var title=Caption("ENDFIELD  MANAGER",72,14,226,42,14,Color.White);
         title.BackColor=Color.FromArgb(21,22,24);title.Font=Face(14,"Segoe UI");title.MouseDown+=DragBar;
-        var beta=Caption("BETA 08",304,22,78,26,10,light?black:yellow);
+        var beta=Caption("V1.0.0",304,22,78,26,10,light?black:yellow);
         beta.BackColor=light?yellow:tile;beta.Font=Face(10,"Consolas");
         beta.TextAlign=ContentAlignment.MiddleCenter;beta.MouseDown+=DragBar;
         Btn(light?"深色模式":"浅色模式",451,17,99,36,()=>{

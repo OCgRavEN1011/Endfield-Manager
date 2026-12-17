@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
@@ -17,7 +17,7 @@ partial class Manager {
         Disposed+=delegate{dialTimer.Dispose();};
         dialTimer.Tick+=delegate{
             double t=Math.Min(1,motion.Elapsed.TotalMilliseconds/620.0);
-            angle=fromAngle+((channel==1?180:0)-fromAngle)*(float)(1-Math.Pow(1-t,3));
+            angle=fromAngle+((channel*120)-fromAngle)*(float)(1-Math.Pow(1-t,3));
             if(t>=1)dialTimer.Stop();
             Invalidate(Box(10,72,340,284));
         };
@@ -27,15 +27,15 @@ partial class Manager {
             dialTimer.Stop();
             if(!snap && channel>=0 && value>=0 && Visible && !settings && SystemInformation.IsMenuAnimationEnabled){
                 fromAngle=angle;motion.Restart();dialTimer.Start();
-            }else angle=value==1?180:0;
+            }else angle=Math.Max(0,value)*120;
             channel=value;
         }
         if(settings||sub!=0)return;
-        state.Text=value<0?"待定位游戏":value==1?"B 服":"官服";
+        state.Text=value<0?"待定位游戏":value==1?"B 服":value==2?"国际服":"官服";
         foreach(Control c in Controls){
             var b=c as ActionButton;
             if(b==null||b.code==null)continue;
-            bool active=(b.code.StartsWith("01")?0:1)==value;
+            bool active=(b.code[1]-49)==value;
             b.BackColor=active?yellow:tile;b.ForeColor=active?Color.Black:ink;
         }
         Invalidate();
@@ -59,19 +59,19 @@ partial class Manager {
         using(var edge=new Pen(ink,15))
         using(var strip=new Pen(channel<0?tile:yellow,12))
         using(var fill=new SolidBrush(ink)){
-            for(int i=0;i<4;i++)g.DrawArc(track,-111,-111,222,222,i*90+1,88);
+            for(int i=0;i<3;i++)g.DrawArc(track,-111,-111,222,222,i*120-29,118);
             g.DrawArc(edge,-111,-111,222,222,230,80);
             g.DrawArc(strip,-111,-111,222,222,230,80);
-            edge.Width=5;g.DrawArc(edge,-116,-116,232,232,53,74);
+            edge.Width=4;for(int i=0;i<2;i++)g.DrawArc(edge,-116,-116,232,232,5+120*i,50);
             g.FillPolygon(fill,new[]{new Point(-7,-140),new Point(7,-140),new Point(0,-129)});
         }
         g.Restore(orbit);
         g.TranslateTransform(0,-13);
-        if(dialTimer.Enabled)g.ScaleTransform(Math.Max(.04f,Math.Abs((float)Math.Cos(angle*Math.PI/180))),1);
-        int symbol=dialTimer.Enabled?(angle<90?0:1):channel;
+
+        int symbol=channel;
         if(symbol>=0){
-            var icon=symbol==0?official:tv;
-            var target=symbol==0?new Rectangle(-58,-57,114,114):new Rectangle(-57,-51,110,104);
+            var icon=symbol!=1?official:tv;
+            var target=symbol!=1?new Rectangle(-58,-57,114,114):new Rectangle(-57,-51,110,104);
             g.InterpolationMode=InterpolationMode.HighQualityBicubic;
             g.PixelOffsetMode=PixelOffsetMode.HighQuality;
             using(var attributes=new System.Drawing.Imaging.ImageAttributes()){
@@ -79,7 +79,13 @@ partial class Manager {
                 matrix.Matrix00=ink.R/255f;matrix.Matrix11=ink.G/255f;matrix.Matrix22=ink.B/255f;
                 attributes.SetColorMatrix(matrix);
                 g.DrawImage(icon,target,0,0,icon.Width,icon.Height,GraphicsUnit.Pixel,attributes);
-            }        }else using(var pen=new Pen(ink,4)){
+            }            if(symbol==2){
+                using(var brush=new SolidBrush(BackColor))g.FillEllipse(brush,32,13,34,34);
+                using(var pen=new Pen(ink,2)){
+                    g.DrawEllipse(pen,36,17,26,26);g.DrawEllipse(pen,44,17,10,26);g.DrawLine(pen,36,30,62,30);
+                }
+            }
+        }else using(var pen=new Pen(ink,4)){
             g.DrawEllipse(pen,-30,-32,49,49);g.DrawLine(pen,12,10,32,30);
         }
         g.Restore(save);
